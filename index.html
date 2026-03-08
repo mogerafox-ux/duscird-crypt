@@ -800,10 +800,12 @@ function encodeEnglish(bytes){
   return r.trim();
 }
 function decodeEnglish(text){
+  const RESIDUES=[' i think',' really',' you know',' for sure',' i guess',' somehow',' maybe',' it seems'];
   const sentences=text.split(/[.?]/).filter(s=>s.trim().length>0);
   const bytes=[];
   for(const sentence of sentences){
-    const cleaned=sentence.replace(/^(Hey|So|Actually|Well|You know|By the way|Honestly|Anyway),?\s*/i,'').toLowerCase();
+    let cleaned=sentence.trim().replace(/^(Hey|So|Actually|Well|You know|By the way|Honestly|Anyway),?\s*/i,'').toLowerCase();
+    for(const r of RESIDUES){if(cleaned.endsWith(r)){cleaned=cleaned.slice(0,-r.length);break;}}
     const parts=cleaned.split(/\s+and\s+/);
     for(const part of parts){const w=part.trim().replace(/[^a-z]/g,'');const idx=EN_WORD_MAP.get(w);if(idx!==undefined)bytes.push(idx);}
   }

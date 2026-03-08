@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>DiscordCrypt</title>
+
+<!-- PWA / iOS ホーム画面追加 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DiscordCrypt">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d0d1a">
+<link rel="manifest" id="manifest-link">
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+:root {
+  --safe-top:    env(safe-area-inset-top,    0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left:   env(safe-area-inset-left,   0px);
+  --safe-right:  env(safe-area-inset-right,  0px);
+}
+
+html, body {
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', sans-serif;
+  background: #0d0d1a;
+  color: #e0e0e0;
+  /* ノッチ・Dynamic Island 対応 */
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bottom);
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+  min-height: 100vh;
+  min-height: 100dvh; /* dynamic viewport height（iOS 16+） */
+}
+
+/* ヘッダー */
+.header {
+  background: linear-gradient(135deg, #1a1a3e 0%, #0d0d1a 100%);
+  border-bottom: 1px solid #2a2a5a;
+  padding: 18px 20px 14px;
+  text-align: center;
+  position: relative;
+}
+.header-logo {
+  font-size: 1.6rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #7289da, #57f287);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 4px;
+}
+.header-logo span { -webkit-text-fill-color: #57f287; }
+.header-tagline { font-size: 0.75rem; color: #555; margin-bottom: 10px; }
+.badge-row { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.badge {
+  background: #1a1a3a;
+  border: 1px solid #3a3a6a;
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 0.64rem;
+  color: #888;
+}
+.badge.green { border-color: #2a5a3a; color: #57f287; }
+.version { position: absolute; top: 10px; right: 14px; font-size: 0.6rem; color: #444; }
+
+/* タブ */
+.tab-row {
+  display: flex;
+  background: #0d0d1a;
+  border-bottom: 1px solid #1a1a3a;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.tab {
+  flex: 1;
+  padding: 14px 6px;  /* タップしやすく大きめに */
+  text-align: center;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: transparent;
+  color: #555;
+  border: none;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+  min-height: 48px;   /* iOS推奨タップターゲット */
+  touch-action: manipulation;
+  -webkit-appearance: none;
+}
+.tab.active { color: #7289da; border-bottom-color: #7289da; }
+.tab:hover:not(.active) { color: #888; }
+
+/* コンテンツ */
+.content { padding: 16px; max-width: 560px; margin: 0 auto; }
+.section { display: none; }
+.section.active { display: block; }
+
+/* カード */
+.card {
+  background: #14142a;
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+  border: 1px solid #1e1e3e;
+}
+.card-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #7289da;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 10px;
+}
+
+/* フォーム（font-size 16px以上でiOSの自動ズームを防止）*/
+textarea, input[type="password"], input[type="text"] {
+  width: 100%;
+  background: #09091a;
+  border: 1px solid #252545;
+  border-radius: 10px;
+  color: #e0e0e0;
+  padding: 12px 14px;
+  font-size: 16px;      /* 重要: 16px未満だとiOS Safariが自動ズームする */
+  outline: none;
+  transition: border-color 0.2s;
+  font-family: inherit;
+  resize: vertical;
+  -webkit-appearance: none;
+  appearance: none;
+}
+textarea { resize: none; }  /* iOSでのリサイズハンドル非表示 */
+textarea:focus, input:focus { border-color: #7289da; }
+
+.pass-row { display: flex; gap: 8px; align-items: center; }
+.pass-row input { flex: 1; }
+.toggle-btn {
+  background: #1e1e3e;
+  border: 1px solid #2a2a5a;
+  border-radius: 8px;
+  color: #666;
+  padding: 12px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  transition: all 0.2s;
+  min-height: 48px;
+  touch-action: manipulation;
+  -webkit-appearance: none;
+}
+.toggle-btn:hover { background: #2a2a5a; color: #e0e0e0; }
+
+/* 出力形式 */
+.mode-row { display: flex; gap: 8px; margin-bottom: 10px; }
+.mode-btn {
+  flex: 1;
+  padding: 12px 6px;
+  border: 1px solid #252545;
+  border-radius: 10px;
+  background: #09091a;
+  color: #555;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+  min-height: 48px;
+  touch-action: manipulation;
+  -webkit-appearance: none;
+}
+.mode-btn.active { border-color: #7289da; color: #7289da; background: #12123a; }
+.mode-btn:hover:not(.active) { color: #888; border-color: #333355; }
+.mode-desc {
+  font-size: 0.72rem;
+  color: #555;
+  line-height: 1.5;
+  padding: 8px 10px;
+  background: #09091a;
+  border-radius: 8px;
+  border: 1px solid #1a1a3a;
+}
+
+/* ボタン */
+.btn-row { display: flex; gap: 10px; margin-top: 14px; }
+button.action {
+  flex: 1;
+  padding: 16px;        /* 大きめのタップ領域 */
+  border: none;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+  letter-spacing: 0.3px;
+  min-height: 52px;
+  touch-action: manipulation;
+  -webkit-appearance: none;
+}
+button.action:active { transform: scale(0.96); opacity: 0.9; }
+.btn-encrypt {
+  background: linear-gradient(135deg, #5865f2, #7289da);
+  color: #fff;
+  box-shadow: 0 4px 16px rgba(88,101,242,0.35);
+}
+.btn-decrypt {
+  background: linear-gradient(135deg, #3ba55c, #57f287);
+  color: #fff;
+  box-shadow: 0 4px 16px rgba(87,242,135,0.25);
+}
+
+/* 結果 */
+.result-card {
+  background: #09091a;
+  border: 1px solid #1e3a1e;
+  border-radius: 12px;
+  padding: 12px;
+  margin-top: 12px;
+  position: relative;
+}
+.result-label {
+  font-size: 0.68rem;
+  color: #57f287;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+  padding-right: 60px;
+}
+.result-text {
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: #aaa;
+  font-size: 15px;
+  font-family: inherit;
+  resize: none;
+  outline: none;
+  line-height: 1.7;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.result-text.mono { font-family: 'Courier New', monospace; font-size: 13px; }
+.copy-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: #1e1e3e;
+  border: 1px solid #3a3a6a;
+  border-radius: 8px;
+  color: #7289da;
+  padding: 6px 12px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  min-height: 36px;
+  touch-action: manipulation;
+  -webkit-appearance: none;
+}
+.copy-btn:active { background: #2a2a5a; }
+
+/* 自動判別バッジ */
+.detect-badge {
+  display: inline-block;
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 10px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.detect-badge.standard { background: #1a1a3a; color: #7289da; border: 1px solid #3a3a6a; }
+.detect-badge.japanese { background: #1a1200; color: #faa61a; border: 1px solid #3a2a00; }
+.detect-badge.english  { background: #001a10; color: #57f287; border: 1px solid #003a20; }
+
+/* ステータス */
+.status {
+  text-align: center;
+  font-size: 0.85rem;
+  margin-top: 12px;
+  min-height: 1.4em;
+  color: #57f287;
+}
+.status.error { color: #ed4245; }
+.status.copied {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #57f287;
+  animation: pop 0.3s ease;
+}
+@keyframes pop {
+  0%   { transform: scale(0.7); opacity: 0; }
+  60%  { transform: scale(1.15); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* ホーム追加バナー（初回のみ表示） */
+.install-banner {
+  display: none;
+  background: #12123a;
+  border: 1px solid #7289da;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 12px 16px 0;
+  font-size: 0.78rem;
+  color: #aaa;
+  line-height: 1.6;
+  position: relative;
+}
+.install-banner strong { color: #7289da; }
+.install-banner .close-banner {
+  position: absolute;
+  top: 8px; right: 10px;
+  background: none;
+  border: none;
+  color: #555;
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 4px;
+  touch-action: manipulation;
+}
+.install-banner.show { display: block; }
+
+/* 使い方 */
+.guide-step { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
+.step-num {
+  min-width: 30px; height: 30px;
+  background: linear-gradient(135deg, #5865f2, #7289da);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.78rem; font-weight: 800; color: #fff; flex-shrink: 0;
+}
+.step-body h4 { font-size: 0.86rem; font-weight: 700; color: #e0e0e0; margin-bottom: 4px; }
+.step-body p { font-size: 0.75rem; color: #666; line-height: 1.7; }
+.step-body code {
+  background: #09091a; border: 1px solid #1e1e3e;
+  border-radius: 4px; padding: 1px 6px;
+  font-size: 0.72rem; color: #57f287; font-family: monospace;
+}
+
+.feature-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.feature-item {
+  background: #09091a; border: 1px solid #1e1e3e;
+  border-radius: 10px; padding: 12px; text-align: center;
+}
+.feature-icon { font-size: 1.4rem; margin-bottom: 5px; }
+.feature-title { font-size: 0.74rem; font-weight: 700; color: #e0e0e0; margin-bottom: 3px; }
+.feature-desc { font-size: 0.66rem; color: #555; line-height: 1.4; }
+
+.mode-compare { display: grid; gap: 8px; margin-top: 8px; }
+.mode-compare-item {
+  background: #09091a; border: 1px solid #1e1e3e;
+  border-radius: 8px; padding: 10px 12px;
+}
+.mode-compare-item .mode-name { font-size: 0.7rem; font-weight: 700; color: #7289da; margin-bottom: 4px; }
+.mode-compare-item .mode-example { font-size: 0.74rem; color: #555; line-height: 1.5; }
+
+.warn-box {
+  background: #1a1200; border: 1px solid #3a2a00;
+  border-radius: 10px; padding: 12px 14px; margin-top: 4px;
+}
+.warn-box p { font-size: 0.76rem; color: #aa8800; line-height: 1.7; }
+
+.divider { border: none; border-top: 1px solid #1a1a3a; margin: 14px 0; }
+
+.footer {
+  text-align: center;
+  padding: 20px 16px;
+  font-size: 0.64rem;
+  color: #333;
+  border-top: 1px solid #1a1a2a;
+  margin-top: 20px;
+}
+</style>
+</head>
+<body>
+
+<!-- iOSホーム追加促進バナー -->
+<div class="install-banner" id="install-banner">
+  <button class="close-banner" onclick="closeBanner()">✕</button>
+  <strong>ホーム画面に追加するとアプリとして使えます</strong><br>
+  Safariの <strong>共有ボタン（□↑）→「ホーム画面に追加」</strong> をタップ
+</div>
+
+<div class="header">
+  <div class="version">v2.0.0</div>
+  <div class="header-logo">Discord<span>Crypt</span></div>
+  <div class="header-tagline">Discordのメッセージをエンドツーエンドで暗号化</div>
+  <div class="badge-row">
+    <span class="badge green">AES-256-CTR</span>
+    <span class="badge green">完全オフライン</span>
+    <span class="badge">日本語・英語偽装</span>
+    <span class="badge">iOS対応</span>
+  </div>
+</div>
+
+<div class="tab-row">
+  <button class="tab active" onclick="switchTab('encrypt')">暗号化して送る</button>
+  <button class="tab" onclick="switchTab('decrypt')">受け取って復号</button>
+  <button class="tab" onclick="switchTab('guide')">使い方</button>
+</div>
+
+<!-- 暗号化 -->
+<div id="section-encrypt" class="section active">
+  <div class="content">
+    <div class="card">
+      <div class="card-title">送りたいメッセージ</div>
+      <textarea id="plaintext" rows="4" placeholder="ここに本文を入力..."></textarea>
+    </div>
+    <div class="card">
+      <div class="card-title">合言葉（グループキー）</div>
+      <div class="pass-row">
+        <input type="password" id="enc-pass" placeholder="相手と決めた合言葉..." autocomplete="off">
+        <button class="toggle-btn" onclick="togglePass('enc-pass', this)">表示</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">出力形式</div>
+      <div class="mode-row">
+        <button class="mode-btn active" id="mode-standard" onclick="selectMode('standard')">🔢 標準</button>
+        <button class="mode-btn" id="mode-japanese" onclick="selectMode('japanese')">🌸 日本語</button>
+        <button class="mode-btn" id="mode-english" onclick="selectMode('english')">🌐 英語</button>
+      </div>
+      <div class="mode-desc" id="mode-desc">暗号文字列（Base64）。Chrome拡張機能と互換性あり。</div>
+    </div>
+    <div class="btn-row">
+      <button class="action btn-encrypt" onclick="encrypt()">暗号化してコピー</button>
+    </div>
+    <div id="enc-result" style="display:none">
+      <div class="result-card">
+        <div class="result-label">Discordに貼り付けるメッセージ</div>
+        <textarea id="ciphertext-out" class="result-text mono" rows="4" readonly></textarea>
+        <button class="copy-btn" onclick="copyResult('ciphertext-out', this)">コピー</button>
+      </div>
+    </div>
+    <div class="status" id="enc-status"></div>
+  </div>
+</div>
+
+<!-- 復号 -->
+<div id="section-decrypt" class="section">
+  <div class="content">
+    <div class="card">
+      <div class="card-title">
+        受け取ったメッセージ
+        <span class="detect-badge" id="detect-badge" style="display:none"></span>
+      </div>
+      <textarea id="ciphertext-in" rows="5" placeholder="Discordから受け取ったメッセージを貼り付け..." oninput="onCipherInput()"></textarea>
+    </div>
+    <div class="card">
+      <div class="card-title">合言葉（グループキー）</div>
+      <div class="pass-row">
+        <input type="password" id="dec-pass" placeholder="相手と決めた合言葉..." autocomplete="off">
+        <button class="toggle-btn" onclick="togglePass('dec-pass', this)">表示</button>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="action btn-decrypt" onclick="decrypt()">復号する</button>
+    </div>
+    <div id="dec-result" style="display:none">
+      <div class="result-card">
+        <div class="result-label">復号されたメッセージ</div>
+        <textarea id="plaintext-out" class="result-text" rows="4" readonly></textarea>
+        <button class="copy-btn" onclick="copyResult('plaintext-out', this)">コピー</button>
+      </div>
+    </div>
+    <div class="status" id="dec-status"></div>
+  </div>
+</div>
+
+<!-- 使い方 -->
+<div id="section-guide" class="section">
+  <div class="content">
+
+    <div class="card">
+      <div class="card-title">3種類の出力形式</div>
+      <div class="mode-compare">
+        <div class="mode-compare-item">
+          <div class="mode-name">🔢 標準（暗号文字列）</div>
+          <div class="mode-example">​‌web|AAECAwQFBgcI...</div>
+        </div>
+        <div class="mode-compare-item">
+          <div class="mode-name">🌸 日本語偽装</div>
+          <div class="mode-example">そうそう、猫と山と花と海ってかんじ。あのさ、空と風と雲と月がすきかな。</div>
+        </div>
+        <div class="mode-compare-item">
+          <div class="mode-name">🌐 英語偽装</div>
+          <div class="mode-example">Hey, cat and mountain and flower and ocean I think.</div>
+        </div>
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <div class="card">
+      <div class="card-title">iOSでアプリとして使う方法</div>
+      <div class="guide-step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <h4>Safariでこのページを開く</h4>
+          <p>Chrome・FirefoxではなくSafariで開いてください。</p>
+        </div>
+      </div>
+      <div class="guide-step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <h4>共有ボタンをタップ</h4>
+          <p>画面下部の <strong style="color:#e0e0e0">□↑（共有）ボタン</strong> をタップします。</p>
+        </div>
+      </div>
+      <div class="guide-step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <h4>「ホーム画面に追加」を選ぶ</h4>
+          <p>メニューをスクロールして <code>ホーム画面に追加</code> をタップ。次回からアプリとして起動できます。</p>
+        </div>
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <div class="card">
+      <div class="card-title">基本の使い方</div>
+      <div class="guide-step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <h4>合言葉をグループで決める</h4>
+          <p>LINEや対面など<strong style="color:#e0e0e0">Discord以外の手段</strong>で全員に共有してください。</p>
+        </div>
+      </div>
+      <div class="guide-step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <h4>暗号化して貼り付ける</h4>
+          <p>メッセージ・合言葉・形式を選んで<code>暗号化してコピー</code>→ Discordに貼り付け。</p>
+        </div>
+      </div>
+      <div class="guide-step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <h4>受け取って復号する</h4>
+          <p>メッセージを「受け取って復号」タブへ貼り付け。形式は自動判別されます。</p>
+        </div>
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <div class="card">
+      <div class="card-title">機能・特徴</div>
+      <div class="feature-grid">
+        <div class="feature-item">
+          <div class="feature-icon">🔒</div>
+          <div class="feature-title">AES-256-CTR</div>
+          <div class="feature-desc">軍事・政府レベルの暗号強度</div>
+        </div>
+        <div class="feature-item">
+          <div class="feature-icon">📡</div>
+          <div class="feature-title">完全オフライン</div>
+          <div class="feature-desc">データは一切外部に送られない</div>
+        </div>
+        <div class="feature-item">
+          <div class="feature-icon">🎭</div>
+          <div class="feature-title">3種の偽装</div>
+          <div class="feature-desc">標準・日本語・英語から選択</div>
+        </div>
+        <div class="feature-item">
+          <div class="feature-icon">🔍</div>
+          <div class="feature-title">自動判別</div>
+          <div class="feature-desc">受信時に形式を自動検出</div>
+        </div>
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <div class="card">
+      <div class="card-title">注意事項</div>
+      <div class="warn-box">
+        <p>
+          ・合言葉はDiscordで送らないでください。<br>
+          ・合言葉は長く複雑なほど安全です。<br>
+          ・このツールはDiscordの規約に違反しません。
+        </p>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="footer">
+  DiscordCrypt v2.0.0 &nbsp;|&nbsp; AES-256-CTR &nbsp;|&nbsp; No data sent anywhere
+</div>
+
+<script>
+// ===== PWA セットアップ =====
+(function setupPWA() {
+  // アイコンをCanvasで動的生成（外部ファイル不要）
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+
+  // 背景
+  ctx.fillStyle = '#0d0d1a';
+  ctx.beginPath();
+  ctx.roundRect(0, 0, 512, 512, 80);
+  ctx.fill();
+
+  // グラデーション円
+  const grd = ctx.createLinearGradient(80, 80, 430, 430);
+  grd.addColorStop(0, '#5865f2');
+  grd.addColorStop(1, '#57f287');
+  ctx.fillStyle = grd;
+  ctx.beginPath();
+  ctx.arc(256, 256, 180, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 錠前アイコン（シンプルな描画）
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.roundRect(156, 250, 200, 160, 20);
+  ctx.fill();
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 28;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(256, 248, 70, Math.PI, 0);
+  ctx.stroke();
+  ctx.fillStyle = '#0d0d1a';
+  ctx.beginPath();
+  ctx.arc(256, 316, 22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(244, 320, 24, 40);
+
+  const iconUrl = canvas.toDataURL('image/png');
+
+  // apple-touch-icon 設定
+  const atl = document.createElement('link');
+  atl.rel = 'apple-touch-icon';
+  atl.href = iconUrl;
+  document.head.appendChild(atl);
+
+  // manifest を JS で動的生成（外部ファイルが同一オリジンでない場合でも動作）
+  const manifest = {
+    name: 'DiscordCrypt',
+    short_name: 'DiscordCrypt',
+    description: 'Discordのメッセージを暗号化。完全オフライン動作。',
+    start_url: location.pathname,
+    display: 'standalone',
+    background_color: '#0d0d1a',
+    theme_color: '#0d0d1a',
+    orientation: 'portrait-primary',
+    icons: [
+      { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+    ]
+  };
+  const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+  document.getElementById('manifest-link').href = URL.createObjectURL(blob);
+
+  // Service Worker 登録
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  // iOSかつSafari かつスタンドアロンでない場合にバナー表示
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isSafari = /safari/i.test(navigator.userAgent) && !/chrome/i.test(navigator.userAgent);
+  const isStandalone = window.navigator.standalone === true;
+  const bannerDismissed = localStorage.getItem('bannerDismissed');
+  if (isIOS && isSafari && !isStandalone && !bannerDismissed) {
+    document.getElementById('install-banner').classList.add('show');
+  }
+})();
+
+function closeBanner() {
+  document.getElementById('install-banner').classList.remove('show');
+  localStorage.setItem('bannerDismissed', '1');
+}
+
+// ===== 日本語辞書 =====
+const JP_WORDS = [
+  '猫','犬','鳥','魚','花','木','山','川','海','空','月','星','風','雲','雨','雪',
+  '火','土','水','光','影','夢','声','音','色','形','波','霧','霜','嵐','虹','霞',
+  '春','夏','秋','冬','朝','昼','夜','夕','今','昔','北','南','東','西','上','下',
+  '人','子','親','友','龍','虎','熊','狼','狐','兎','馬','鹿','蛇','鷹','亀','鯨',
+  '心','体','手','足','目','耳','口','鼻','髪','肌','骨','血','息','腕','指','肩',
+  '歩','走','飛','泳','歌','踊','笑','泣','眠','覚','書','読','描','創','祈','誓',
+  '赤','青','黄','白','黒','緑','紫','橙','茶','金','銀','桃','灰','紺','藍','翠',
+  '大','小','高','低','長','短','広','狭','深','浅','強','弱','速','遅','新','古',
+  '愛','希','幸','平','和','真','誠','勇','義','礼','智','信','仁','徳','美','善',
+  '石','砂','草','葉','根','枝','幹','実','種','芽','苔','岩','崖','丘','谷','野',
+  '橋','塔','城','寺','社','宮','庭','畑','田','池','湖','沼','滝','泉','洞','穴',
+  '船','車','翼','剣','盾','弓','槍','鎧','兜','旗','鐘','鈴','笛','琴','扉','鍵',
+  '本','紙','筆','墨','版','図','絵','詩','曲','言','文','字','記','号','譜','章',
+  '宝','財','玉','珠','輝','煌','燦','瞬','閃','照','映','彩','艶','粋','雅','華',
+  '命','運','縁','結','絆','繋','導','迷','惑','悩','苦','痛','癒','救','祝','福',
+  '始','末','生','死','成','敗','進','退','合','離','開','閉','変','流','静','永',
+];
+const JP_WORD_MAP = new Map(JP_WORDS.map((w, i) => [w, i]));
+const JP_STARTERS = ['そうそう、','あのさ、','ちなみに、','なんかね、','まあ、','そういえば、','ねえ、','うーん、'];
+const JP_ENDERS   = ['ってかんじ。','がすきかな。','をみたよ。','っておもう。','がいいな。','をさがしてる。','だよね。','かもね。'];
+
+// ===== 英語辞書 =====
+const EN_WORDS = [
+  'cat','dog','bird','fish','flower','tree','mountain','river','ocean','sky','moon','star','wind','cloud','rain','snow',
+  'fire','earth','water','light','shadow','dream','voice','sound','color','shape','wave','mist','frost','storm','rainbow','haze',
+  'spring','summer','autumn','winter','morning','noon','night','dusk','now','past','north','south','east','west','above','below',
+  'human','child','parent','friend','dragon','tiger','bear','wolf','fox','rabbit','horse','deer','snake','hawk','turtle','whale',
+  'heart','body','hand','foot','eye','ear','mouth','nose','hair','skin','bone','blood','breath','arm','finger','shoulder',
+  'walk','run','fly','swim','sing','dance','laugh','cry','sleep','wake','write','read','draw','create','pray','vow',
+  'red','blue','yellow','white','black','green','purple','orange','brown','gold','silver','pink','gray','navy','indigo','jade',
+  'large','small','high','low','long','short','wide','narrow','deep','shallow','strong','weak','fast','slow','bright','dark',
+  'love','hope','joy','peace','calm','truth','grace','brave','fair','kind','wise','trust','noble','honor','beauty','good',
+  'stone','sand','grass','leaf','root','branch','trunk','fruit','seed','sprout','moss','rock','cliff','hill','valley','field',
+  'bridge','tower','castle','temple','shrine','palace','garden','farm','pond','lake','swamp','falls','path','cave','well','gate',
+  'ship','car','wing','sword','shield','bow','spear','armor','helmet','flag','bell','chime','flute','harp','door','key',
+  'book','paper','brush','ink','print','map','art','poem','song','word','text','mark','note','sign','verse','tale',
+  'gem','pearl','shine','glow','spark','flash','gleam','beam','bloom','gloss','style','pure','soft','clear','free','bright',
+  'life','fate','bond','tie','link','thread','guide','lost','worry','grief','pain','heal','save','gift','wish','luck',
+  'start','end','born','gone','grow','fall','rise','rest','join','part','open','close','change','flow','still','ever',
+];
+const EN_WORD_MAP = new Map(EN_WORDS.map((w, i) => [w, i]));
+const EN_STARTERS = ['Hey, ','So, ','Actually, ','Well, ','You know, ','By the way, ','Honestly, ','Anyway, '];
+const EN_ENDERS   = [' I think.',' really.',' you know?',' for sure.',' I guess.',' somehow.',' maybe.',' it seems.'];
+
+const WORDS_PER_SENTENCE = 4;
+
+// ===== AES-256-CTR エンジン =====
+const SyncCrypto = (() => {
+  function sha256(msg) {
+    const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    const H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    const bytes=typeof msg==="string"?Array.from(new TextEncoder().encode(msg)):Array.from(msg);
+    const bitLen=bytes.length*8;bytes.push(0x80);
+    while(bytes.length%64!==56)bytes.push(0);
+    for(let i=56;i>=0;i-=8)bytes.push((bitLen/Math.pow(2,i))&0xff);
+    const rotr=(x,n)=>((x>>>n)|(x<<(32-n)))>>>0;
+    for(let offset=0;offset<bytes.length;offset+=64){
+      const W=new Array(64);
+      for(let i=0;i<16;i++)W[i]=(bytes[offset+i*4]<<24)|(bytes[offset+i*4+1]<<16)|(bytes[offset+i*4+2]<<8)|bytes[offset+i*4+3];
+      for(let i=16;i<64;i++){const s0=rotr(W[i-15],7)^rotr(W[i-15],18)^(W[i-15]>>>3);const s1=rotr(W[i-2],17)^rotr(W[i-2],19)^(W[i-2]>>>2);W[i]=(W[i-16]+s0+W[i-7]+s1)>>>0;}
+      let[a,b,c,d,e,f,g,h]=H;
+      for(let i=0;i<64;i++){const S1=rotr(e,6)^rotr(e,11)^rotr(e,25);const ch=(e&f)^(~e&g);const t1=(h+S1+ch+K[i]+W[i])>>>0;const S0=rotr(a,2)^rotr(a,13)^rotr(a,22);const maj=(a&b)^(a&c)^(b&c);const t2=(S0+maj)>>>0;h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;}
+      H[0]=(H[0]+a)>>>0;H[1]=(H[1]+b)>>>0;H[2]=(H[2]+c)>>>0;H[3]=(H[3]+d)>>>0;H[4]=(H[4]+e)>>>0;H[5]=(H[5]+f)>>>0;H[6]=(H[6]+g)>>>0;H[7]=(H[7]+h)>>>0;
+    }
+    const result=new Uint8Array(32);H.forEach((h,i)=>{result[i*4]=h>>>24;result[i*4+1]=(h>>>16)&0xff;result[i*4+2]=(h>>>8)&0xff;result[i*4+3]=h&0xff;});return result;
+  }
+  const SBOX=new Uint8Array(256);const RCON=[0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80,0x1b,0x36];
+  (function initSbox(){let p=1,q=1;do{p=p^(p<<1)^(p&0x80?0x11b:0);p&=0xff;q^=q<<1;q^=q<<2;q^=q<<4;q^=q&0x80?0x09:0;q&=0xff;const xf=q^(q<<1&0xff|q>>>7)^(q<<2&0xff|q>>>6)^(q<<3&0xff|q>>>5)^(q<<4&0xff|q>>>4);SBOX[p]=(xf^0x63)&0xff;}while(p!==1);SBOX[0]=0x63;})();
+  function aesExpandKey(key){const w=new Uint32Array(60);for(let i=0;i<8;i++)w[i]=(key[i*4]<<24)|(key[i*4+1]<<16)|(key[i*4+2]<<8)|key[i*4+3];for(let i=8;i<60;i++){let t=w[i-1];if(i%8===0){t=(SBOX[(t>>>16)&0xff]<<24)|(SBOX[(t>>>8)&0xff]<<16)|(SBOX[t&0xff]<<8)|SBOX[t>>>24];t^=RCON[i/8-1]<<24;}else if(i%8===4){t=(SBOX[t>>>24]<<24)|(SBOX[(t>>>16)&0xff]<<16)|(SBOX[(t>>>8)&0xff]<<8)|SBOX[t&0xff];}w[i]=w[i-8]^t;}return w;}
+  function aesEncryptBlock(block,ek){const s=new Uint8Array(16);for(let i=0;i<16;i++)s[i]=block[i];for(let i=0;i<4;i++){const k=ek[i];s[i*4]^=k>>>24;s[i*4+1]^=(k>>>16)&0xff;s[i*4+2]^=(k>>>8)&0xff;s[i*4+3]^=k&0xff;}for(let r=1;r<=14;r++){for(let i=0;i<16;i++)s[i]=SBOX[s[i]];let t=s[1];s[1]=s[5];s[5]=s[9];s[9]=s[13];s[13]=t;t=s[2];s[2]=s[10];s[10]=t;t=s[6];s[6]=s[14];s[14]=t;t=s[15];s[15]=s[11];s[11]=s[7];s[7]=s[3];s[3]=t;if(r<14){const g2=(b)=>{const r=b<<1;return(r^(b&0x80?0x1b:0))&0xff;};const g3=(b)=>g2(b)^b;for(let c=0;c<4;c++){const i=c*4,a0=s[i],a1=s[i+1],a2=s[i+2],a3=s[i+3];s[i]=g2(a0)^g3(a1)^a2^a3;s[i+1]=a0^g2(a1)^g3(a2)^a3;s[i+2]=a0^a1^g2(a2)^g3(a3);s[i+3]=g3(a0)^a1^a2^g2(a3);}}for(let i=0;i<4;i++){const k=ek[r*4+i];s[i*4]^=k>>>24;s[i*4+1]^=(k>>>16)&0xff;s[i*4+2]^=(k>>>8)&0xff;s[i*4+3]^=k&0xff;}}return s;}
+  function aesCtr(data,key,nonce){const ek=aesExpandKey(key);const result=new Uint8Array(data.length);const cb=new Uint8Array(16);cb.set(nonce.slice(0,12));for(let i=0;i<data.length;i+=16){const ctr=Math.floor(i/16);cb[12]=(ctr>>>24)&0xff;cb[13]=(ctr>>>16)&0xff;cb[14]=(ctr>>>8)&0xff;cb[15]=ctr&0xff;const ks=aesEncryptBlock(cb,ek);const bl=Math.min(16,data.length-i);for(let j=0;j<bl;j++)result[i+j]=data[i+j]^ks[j];}return result;}
+  return {
+    deriveKey(p){return sha256(p+":E2ECrypt-salt-v1");},
+    encryptToBase64(text,pass){const key=this.deriveKey(pass);const plain=new TextEncoder().encode(text);const nonce=new Uint8Array(12);crypto.getRandomValues(nonce);const enc=aesCtr(plain,key,nonce);const combined=new Uint8Array(12+enc.length);combined.set(nonce);combined.set(enc,12);return btoa(String.fromCharCode(...combined));},
+    encryptToBytes(text,pass){const key=this.deriveKey(pass);const plain=new TextEncoder().encode(text);const nonce=new Uint8Array(12);crypto.getRandomValues(nonce);const enc=aesCtr(plain,key,nonce);const combined=new Uint8Array(12+enc.length);combined.set(nonce);combined.set(enc,12);return combined;},
+    decryptFromBase64(b64,pass){try{const key=this.deriveKey(pass);const raw=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));return new TextDecoder().decode(aesCtr(raw.slice(12),key,raw.slice(0,12)));}catch{return null;}},
+    decryptFromBytes(bytes,pass){try{const key=this.deriveKey(pass);return new TextDecoder().decode(aesCtr(bytes.slice(12),key,bytes.slice(0,12)));}catch{return null;}}
+  };
+})();
+
+const STD_PREFIX = "\u200B\u200C\u200D";
+
+function encodeJapanese(bytes){
+  let r='';
+  for(let i=0;i<bytes.length;i+=WORDS_PER_SENTENCE){
+    const chunk=Array.from(bytes.slice(i,i+WORDS_PER_SENTENCE));
+    const si=Math.floor(i/WORDS_PER_SENTENCE);
+    r+=JP_STARTERS[si%JP_STARTERS.length]+chunk.map(b=>JP_WORDS[b]).join('と')+JP_ENDERS[si%JP_ENDERS.length];
+  }
+  return r;
+}
+function decodeJapanese(text){
+  const sentences=text.split('。').filter(s=>s.trim().length>0);
+  const bytes=[];
+  for(const sentence of sentences){
+    const fk=sentence.search(/[\u4e00-\u9fff]/);
+    if(fk===-1)continue;
+    const parts=sentence.slice(fk).split('と');
+    for(const part of parts){const m=part.match(/[\u4e00-\u9fff]/);if(m&&JP_WORD_MAP.has(m[0]))bytes.push(JP_WORD_MAP.get(m[0]));}
+  }
+  return new Uint8Array(bytes);
+}
+function encodeEnglish(bytes){
+  let r='';
+  for(let i=0;i<bytes.length;i+=WORDS_PER_SENTENCE){
+    const chunk=Array.from(bytes.slice(i,i+WORDS_PER_SENTENCE));
+    const si=Math.floor(i/WORDS_PER_SENTENCE);
+    r+=EN_STARTERS[si%EN_STARTERS.length]+chunk.map(b=>EN_WORDS[b]).join(' and ')+EN_ENDERS[si%EN_ENDERS.length]+' ';
+  }
+  return r.trim();
+}
+function decodeEnglish(text){
+  const sentences=text.split(/[.?]/).filter(s=>s.trim().length>0);
+  const bytes=[];
+  for(const sentence of sentences){
+    const cleaned=sentence.replace(/^(Hey|So|Actually|Well|You know|By the way|Honestly|Anyway),?\s*/i,'').toLowerCase();
+    const parts=cleaned.split(/\s+and\s+/);
+    for(const part of parts){const w=part.trim().replace(/[^a-z]/g,'');const idx=EN_WORD_MAP.get(w);if(idx!==undefined)bytes.push(idx);}
+  }
+  return new Uint8Array(bytes);
+}
+
+function detectMode(text){
+  const t=text.trim();
+  if(t.startsWith(STD_PREFIX)||t.startsWith('web|'))return 'standard';
+  let jpCount=0;
+  for(const w of JP_WORDS){if(t.includes(w)){jpCount++;if(jpCount>=5)return 'japanese';}}
+  const lower=t.toLowerCase();
+  let enCount=0;
+  for(const w of EN_WORDS){if(lower.includes(' '+w+' ')||lower.includes(' '+w+'.')||lower.includes(', '+w)){enCount++;if(enCount>=5)return 'english';}}
+  if(jpCount>enCount)return 'japanese';
+  if(enCount>0)return 'english';
+  return 'standard';
+}
+
+let currentMode='standard';
+const MODE_DESCS={
+  standard:'暗号文字列（Base64）。Chrome拡張機能と互換性あり。',
+  japanese:'暗号文を日本語の単語で偽装。第三者に気づかれにくい。',
+  english:'Encrypts content as natural English words.',
+};
+
+function selectMode(mode){
+  currentMode=mode;
+  ['standard','japanese','english'].forEach(m=>{
+    document.getElementById('mode-'+m).classList.toggle('active',m===mode);
+  });
+  document.getElementById('mode-desc').textContent=MODE_DESCS[mode];
+}
+
+function switchTab(tab){
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    const names=['encrypt','decrypt','guide'];
+    t.classList.toggle('active',names[i]===tab);
+  });
+  ['encrypt','decrypt','guide'].forEach(name=>{
+    document.getElementById('section-'+name).classList.toggle('active',name===tab);
+  });
+  // タブ切替時にトップへスクロール
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function togglePass(id,btn){
+  const el=document.getElementById(id);
+  if(el.type==='password'){el.type='text';btn.textContent='隠す';}
+  else{el.type='password';btn.textContent='表示';}
+}
+
+function setStatus(id,msg,isError=false){
+  const el=document.getElementById(id);
+  el.textContent=msg;
+  el.className='status'+(isError?' error':'');
+}
+
+function onCipherInput(){
+  const text=document.getElementById('ciphertext-in').value.trim();
+  const badge=document.getElementById('detect-badge');
+  if(!text){badge.style.display='none';return;}
+  const mode=detectMode(text);
+  const labels={standard:'🔢 標準',japanese:'🌸 日本語',english:'🌐 英語'};
+  badge.textContent=labels[mode]+' 検出';
+  badge.className='detect-badge '+mode;
+  badge.style.display='inline-block';
+}
+
+function encrypt(){
+  const plaintext=document.getElementById('plaintext').value.trim();
+  const passphrase=document.getElementById('enc-pass').value;
+  if(!plaintext){setStatus('enc-status','メッセージを入力してください',true);return;}
+  if(!passphrase){setStatus('enc-status','合言葉を入力してください',true);return;}
+  const outEl=document.getElementById('ciphertext-out');
+  let out;
+  if(currentMode==='standard'){
+    out=STD_PREFIX+'web|'+SyncCrypto.encryptToBase64(plaintext,passphrase);
+    outEl.classList.add('mono');
+  }else if(currentMode==='japanese'){
+    out=encodeJapanese(SyncCrypto.encryptToBytes(plaintext,passphrase));
+    outEl.classList.remove('mono');
+  }else{
+    out=encodeEnglish(SyncCrypto.encryptToBytes(plaintext,passphrase));
+    outEl.classList.remove('mono');
+  }
+  outEl.value=out;
+  document.getElementById('enc-result').style.display='block';
+  navigator.clipboard.writeText(out).then(()=>{
+    const el=document.getElementById('enc-status');
+    el.textContent='コピーしました！！！';
+    el.className='status copied';
+  }).catch(()=>{
+    setStatus('enc-status','暗号化しました（上のテキストを長押しでコピー）');
+  });
+}
+
+function decrypt(){
+  let cipher=document.getElementById('ciphertext-in').value.trim();
+  const passphrase=document.getElementById('dec-pass').value;
+  if(!cipher){setStatus('dec-status','メッセージを貼り付けてください',true);return;}
+  if(!passphrase){setStatus('dec-status','合言葉を入力してください',true);return;}
+  const mode=detectMode(cipher);
+  let plain=null;
+  if(mode==='standard'){
+    if(cipher.startsWith(STD_PREFIX))cipher=cipher.slice(STD_PREFIX.length);
+    const pi=cipher.indexOf('|');if(pi!==-1)cipher=cipher.slice(pi+1);
+    plain=SyncCrypto.decryptFromBase64(cipher,passphrase);
+  }else if(mode==='japanese'){
+    const bytes=decodeJapanese(cipher);
+    if(bytes.length<13){setStatus('dec-status','解析失敗。このツールで生成されたメッセージか確認してください',true);return;}
+    plain=SyncCrypto.decryptFromBytes(bytes,passphrase);
+  }else{
+    const bytes=decodeEnglish(cipher);
+    if(bytes.length<13){setStatus('dec-status','解析失敗。このツールで生成されたメッセージか確認してください',true);return;}
+    plain=SyncCrypto.decryptFromBytes(bytes,passphrase);
+  }
+  if(plain!==null){
+    document.getElementById('plaintext-out').value=plain;
+    document.getElementById('dec-result').style.display='block';
+    setStatus('dec-status','復号しました');
+  }else{
+    setStatus('dec-status','復号失敗。合言葉が違うか、メッセージが壊れています',true);
+    document.getElementById('dec-result').style.display='none';
+  }
+}
+
+function copyResult(id,btn){
+  const text=document.getElementById(id).value;
+  navigator.clipboard.writeText(text).then(()=>{
+    const orig=btn.textContent;btn.textContent='コピー済';
+    setTimeout(()=>btn.textContent=orig,2000);
+  }).catch(()=>{
+    // iOSフォールバック: テキストエリアを選択
+    const el=document.getElementById(id);
+    el.select();
+    // iOSはselect()だけでは不十分な場合がある
+    const range=document.createRange();
+    range.selectNodeContents(el);
+    const sel=window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    el.setSelectionRange(0,99999);
+    try{document.execCommand('copy');}catch{}
+    btn.textContent='選択済（長押しでコピー）';
+    setTimeout(()=>btn.textContent='コピー',3000);
+  });
+}
+</script>
+</body>
+</html>
